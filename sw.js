@@ -1,5 +1,5 @@
-// Budgettone · VERSIONE 08/11/2026 23:14
-const CACHE='budgettone-20261108-2314';
+// Budgettone · VERSIONE 16/11/2026 13:37
+const CACHE='budgettone-20261116-1337';
 const CORE=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()));
@@ -13,7 +13,7 @@ self.addEventListener('fetch',e=>{
   const url=new URL(req.url);
   const ok=url.origin===location.origin||/(^|\.)fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
   if(!ok)return;
-  e.respondWith(caches.match(req).then(hit=>{
+  e.respondWith(caches.match(req,{ignoreSearch:true}).then(hit=>{
     const net=fetch(req).then(res=>{
       if(res&&(res.status===200||res.type==='opaque')){const copy=res.clone();caches.open(CACHE).then(c=>c.put(req,copy));}
       return res;

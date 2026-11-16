@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Budgettone · VERSIONE 08/11/2026 23:14 -->
+<!-- Budgettone · VERSIONE 16/11/2026 13:37 -->
 <html lang="it">
 <head>
 <meta charset="utf-8">
@@ -58,10 +58,10 @@ button{cursor:pointer}
 .acc{flex:1;min-width:0}
 .acc select{width:100%;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);padding:0 12px;font-weight:600}
 .icon-btn{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;flex:none;line-height:1}
-.modes{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:10px -16px 0;padding:0 16px}
-.modes::-webkit-scrollbar{display:none}
+.modes{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:10px 0 0}
 .chip{flex:none;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 13px;min-height:36px;font-weight:500}
 .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.modes .chip{display:flex;align-items:center;justify-content:center;padding:7px 2px;min-height:38px;font-weight:600;font-size:15px;white-space:nowrap}
 .nav{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;margin-top:6px}
 .nav button{height:40px;border:0;background:none;font-size:26px;line-height:1;border-radius:10px}
 .plabel{text-align:center;font-family:var(--f-display);font-weight:500;font-size:17px;text-transform:capitalize}
@@ -71,6 +71,9 @@ button{cursor:pointer}
 
 /* contenuto */
 main{padding:12px 16px 190px}
+.banner.bk{background:var(--accent-soft);color:var(--ink);display:flex;align-items:center;gap:8px;flex-wrap:nowrap;padding:8px 12px;font-size:13px}
+.banner.bk span{flex:1 1 0;min-width:0}
+.banner.bk .link-btn{flex:none;white-space:nowrap}
 .banner{background:var(--exp-soft);color:var(--exp);border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:12px}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:14px}
 .tabs button{flex:1;border:0;background:none;padding:10px 0;font-weight:600;color:var(--ink-2);border-bottom:3px solid transparent;margin-bottom:-1px}
@@ -100,6 +103,8 @@ main{padding:12px 16px 190px}
 .grow{flex:1;min-width:0;display:grid}
 .grow b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .grow small{color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grow small.tgl{white-space:normal;overflow:visible;line-height:1.35}
+.grow small.tgl .tg{display:inline-block;white-space:nowrap;margin-right:6px}
 .pct{color:var(--ink-2);font-size:14px;font-variant-numeric:tabular-nums;min-width:38px;text-align:right}
 .amt{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
 .amt.exp{color:var(--exp)}.amt.inc{color:var(--inc)}
@@ -268,6 +273,7 @@ textarea{resize:vertical}
 
 <main><div class="wrap">
   <p class="ver" id="ver"></p>
+  <div class="banner bk" id="bkBanner" hidden></div>
   <div class="banner" id="banner" hidden>Questo browser non permette di salvare i dati. Esporta spesso un backup dal menu.</div>
   <div class="tabs" role="tablist">
     <button role="tab" id="tabSum" aria-selected="true">Riepilogo</button>
@@ -303,7 +309,7 @@ if('serviceWorker' in navigator){
 
 /* ---------- utilità ---------- */
 const KEY='spese.v1';
-const APP_VERSION='08/11/2026 23:14';
+const APP_VERSION='16/11/2026 13:37';
 const PALETTE=['#5B8DEF','#E8A33D','#E5604D','#3FB59A','#A66BD9','#E26CA5','#6BBF59','#4FB3D9','#D9825B','#8C9BAA','#C2B73C','#3C7A89','#B5546B','#7A6CD9'];
 const $=s=>document.querySelector(s);
 const pad=n=>String(n).padStart(2,'0');
@@ -318,9 +324,14 @@ const nfCache={};
 function money(c,cur){
   cur=cur||'EUR';
   try{
-    nfCache[cur]=nfCache[cur]||new Intl.NumberFormat('it-IT',{style:'currency',currency:cur});
-    return nfCache[cur].format(c/100);
-  }catch(e){return (c/100).toFixed(2).replace('.',',')+' '+cur;}
+    nfCache[cur]=nfCache[cur]||new Intl.NumberFormat('it-IT',{style:'currency',currency:cur,useGrouping:'always'});
+    return nfCache[cur].format(c/100).replace(/[\s\u00a0]+(?=[^\d\s\w]$)/,'');
+  }catch(e){return groupInt((c/100).toFixed(2).replace('.',','))+' '+cur;}
+}
+function groupInt(s){
+  const p=String(s).split(',');
+  p[0]=p[0].replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+  return p.join(',');
 }
 
 function parseAmount(s,fmt){
@@ -392,7 +403,8 @@ const dispCur=()=>selAccs()[0].cur;
 const mixed=()=>new Set(selAccs().map(a=>a.cur)).size>1;
 
 /* ---------- periodo ---------- */
-const MODES=[['day','Giorno'],['week','Settimana'],['month','Mese'],['year','Anno'],['all','Tutto'],['range','Intervallo']];
+const RANGE_ICON='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M8 2.5v4M16 2.5v4M3 9.5h18"/><path d="M7.5 15h9M9.5 13l-2 2 2 2M14.5 13l2 2-2 2"/></svg>';
+const MODES=[['day','Giorno','G.'],['week','Settimana','Set.'],['month','Mese','Me.'],['year','Anno','An.'],['all','Tutto','All.'],['range','Intervallo',RANGE_ICON]];
 function getRange(){
   const a=fromIso(S.view.anchor),m=S.view.mode;
   if(m==='day')return [iso(a),iso(a)];
@@ -502,7 +514,7 @@ function renderHeader(){
   D.accounts.forEach(a=>{h+='<option value="'+esc(a.id)+'">'+esc(a.name)+' ('+esc(a.cur)+')</option>';});
   sel.innerHTML=h;
   sel.value=D.accounts.length>1?D.sel:D.accounts[0].id;
-  $('#modes').innerHTML=MODES.map(m=>'<button class="chip" data-mode="'+m[0]+'" aria-pressed="'+(S.view.mode===m[0])+'">'+m[1]+'</button>').join('');
+  $('#modes').innerHTML=MODES.map(m=>'<button class="chip" data-mode="'+m[0]+'" aria-pressed="'+(S.view.mode===m[0])+'" aria-label="'+m[1]+'" title="'+m[1]+'">'+m[2]+'</button>').join('');
   const nav=S.view.mode!=='all'&&S.view.mode!=='range';
   $('#prev').style.visibility=nav?'visible':'hidden';
   $('#next').style.visibility=nav?'visible':'hidden';
@@ -557,11 +569,11 @@ function txRow(t,ids,cur){
     if(ids.size===1){amtTxt=(e>0?'+':'−')+money(Math.abs(e),cur);cls=e>0?'inc':'exp';}
     else amtTxt=money(t.amt,a?a.cur:cur);
     const sub=flags.concat([t.note?'Trasferimento':'',(a?a.name:'?')+' → '+(b?b.name:'?')]).filter(Boolean).join(' · ');
-    return '<button class="row" data-tx="'+esc(t.id)+'"><span class="ico" style="--c:#8C9BAA">⇄</span><span class="grow"><b>'+esc(t.note||'Trasferimento')+'</b><small>'+esc(sub)+(tg?' '+tg:'')+'</small></span><span class="amt '+cls+'">'+esc(amtTxt)+'</span></button>';
+    return '<button class="row" data-tx="'+esc(t.id)+'"><span class="ico" style="--c:#8C9BAA">⇄</span><span class="grow"><b>'+esc(t.note||'Trasferimento')+'</b><small>'+esc(sub)+'</small>'+(tg?'<small class="tgl">'+tg+'</small>':'')+'</span><span class="amt '+cls+'">'+esc(amtTxt)+'</span></button>';
   }
   const c=CM.get(t.cat)||{name:'Senza categoria',icon:'?',color:'#8C9BAA'};
   const sub=flags.concat([t.note?c.name:'',D.sel==='all'&&D.accounts.length>1&&a?a.name:'']).filter(Boolean).join(' · ');
-  return '<button class="row" data-tx="'+esc(t.id)+'"><span class="ico" style="--c:'+esc(c.color)+'">'+esc(c.icon)+'</span><span class="grow"><b>'+esc(t.note||c.name)+'</b>'+((sub||tg)?'<small>'+esc(sub)+(sub&&tg?' · ':'')+tg+'</small>':'')+'</span><span class="amt '+t.type+'">'+(t.type==='exp'?'−':'+')+esc(money(t.amt,a?a.cur:cur))+'</span></button>';
+  return '<button class="row" data-tx="'+esc(t.id)+'"><span class="ico" style="--c:'+esc(c.color)+'">'+esc(c.icon)+'</span><span class="grow"><b>'+esc(t.note||c.name)+'</b>'+(sub?'<small>'+esc(sub)+'</small>':'')+(tg?'<small class="tgl">'+tg+'</small>':'')+'</span><span class="amt '+t.type+'">'+(t.type==='exp'?'−':'+')+esc(money(t.amt,a?a.cur:cur))+'</span></button>';
 }
 function matchTx(t,words,tagKeys){
   if(S.type!=='all'&&t.type!==S.type)return false;
@@ -766,6 +778,7 @@ function renderDock(){
 function render(){
   idx();
   renderHeader();
+  renderBackupBanner();
   $('#tabSum').setAttribute('aria-selected',S.tab==='sum');
   $('#tabList').setAttribute('aria-selected',S.tab==='list');
   $('#viewSum').hidden=S.tab!=='sum';
@@ -868,9 +881,13 @@ function openTx(id,type){
       q('#eDateTxt').textContent=t.charAt(0).toUpperCase()+t.slice(1);
     }
     function drawAmt(){
-      q('#eAmtTxt').textContent=T.amtStr||'0';
+      const shown=groupInt(T.amtStr)||'0';
+      q('#eAmtTxt').textContent=shown;
+      const ad=q('#eAmt');ad.style.fontSize='';
+      let fs=parseFloat(getComputedStyle(ad).fontSize)||32;
+      while(ad.scrollWidth>ad.clientWidth&&fs>12){fs-=1;ad.style.fontSize=fs+'px';}
       q('#eAmt').classList.toggle('ph',!T.amtStr);
-      q('#eAmt2Txt').textContent=T.amt2Str||'0';
+      q('#eAmt2Txt').textContent=groupInt(T.amt2Str)||'0';
       const two=!q('#eAmt2Box').hidden;
       q('#eAmt').classList.toggle('on',two&&T.focus==='amt');
       q('#eAmt2Box').classList.toggle('on',T.focus==='amt2');
@@ -1356,6 +1373,40 @@ function buildCsv(){
 function buildJson(){
   return JSON.stringify({app:'spese',version:1,exportedAt:new Date().toISOString(),accounts:D.accounts,cats:D.cats,tx:D.tx,rec:D.rec},null,1);
 }
+async function shareBackup(name,content){
+  if(!D.tx.length){toast('Non ci sono ancora movimenti da salvare.');return;}
+  try{
+    if(navigator.share&&window.File){
+      const types=['application/json','text/plain'];
+      for(const ty of types){
+        const f=new File([content],name,{type:ty});
+        if(navigator.canShare&&navigator.canShare({files:[f]})){
+          await navigator.share({files:[f],title:'Backup Budgettone'});
+          D.lastBackup=iso(new Date());save();render();
+          toast('Backup condiviso');return;
+        }
+      }
+    }
+  }catch(e){
+    if(e&&e.name==='AbortError')return;
+  }
+  toast('Condivisione non disponibile: salvo il file');
+  exportFile(name,content);
+}
+const BK_DAYS=30;
+function backupOld(){
+  if(!D.tx.length||S.bkHide)return false;
+  if(!D.lastBackup)return true;
+  return (Date.now()-fromIso(D.lastBackup).getTime())/864e5>=BK_DAYS;
+}
+function renderBackupBanner(){
+  const b=$('#bkBanner');if(!b)return;
+  if(!backupOld()){b.hidden=true;return;}
+  b.hidden=false;
+  b.innerHTML='<span>'+(D.lastBackup?'Ultimo backup il '+dmy(D.lastBackup)+'.':'Non hai ancora fatto un backup.')+'</span> <button type="button" class="link-btn" id="bkNow">Condividi ora</button> <button type="button" class="link-btn" id="bkHide" aria-label="Nascondi">✕</button>';
+  $('#bkNow').onclick=()=>shareBackup('spese_backup_'+iso(new Date())+'.json',buildJson());
+  $('#bkHide').onclick=()=>{S.bkHide=true;b.hidden=true;};
+}
 async function exportFile(name,content){
   if(!D.tx.length){toast('Non ci sono ancora movimenti da esportare.');return;}
   if(window.__STANDALONE__){
@@ -1729,6 +1780,7 @@ function openMenu(){
     '<button data-m="import">Importa dati<small>Monefy o backup</small></button>'+
     '<button data-m="csv">Esporta CSV<small>per Excel e Fogli</small></button>'+
     '<button data-m="json">Esporta backup JSON<small>per ripristinare</small></button>'+
+    '<button data-m="share">Condividi backup<small>Drive, WhatsApp, e-mail</small></button>'+
     '<button data-m="theme">Tema<small id="themeName">'+THEME_NAMES[D.theme||'auto']+'</small></button>'+
     '<button data-m="reset" class="danger">Cancella tutti i dati</button></div>'+
     '<p class="hint">I dati restano su questo dispositivo, nel browser. Ultimo export: '+last+'.<br>Versione '+APP_VERSION+'.</p>',
@@ -1743,6 +1795,7 @@ function openMenu(){
         else if(k==='import')openImport();
         else if(k==='csv')exportFile('spese_'+today+'.csv',buildCsv());
         else if(k==='json')exportFile('spese_backup_'+today+'.json',buildJson());
+        else if(k==='share')shareBackup('spese_backup_'+today+'.json',buildJson());
         else if(k==='theme'){
           D.theme=THEMES[(THEMES.indexOf(D.theme||'auto')+1)%3];save();applyTheme();
           b.querySelector('#themeName').textContent=THEME_NAMES[D.theme];
@@ -1799,6 +1852,13 @@ applyTheme();
 $('#ver').textContent='Versione '+APP_VERSION;
 render();
 runRecurrences();
+try{
+  const qp=new URLSearchParams(location.search);
+  if(qp.get('new')==='exp'){
+    history.replaceState(null,'',location.pathname);
+    openTx(null,'exp');
+  }
+}catch(e){}
 document.addEventListener('visibilitychange',function(){if(!document.hidden)runRecurrences();});
 })();
 </script>

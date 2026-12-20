@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Budgettone · VERSIONE 20/12/2026 15:31 -->
+<!-- Budgettone · VERSIONE 20/12/2026 15:36 -->
 <html lang="it">
 <head>
 <meta charset="utf-8">
@@ -26,13 +26,20 @@
   padding-bottom:env(safe-area-inset-bottom,0px);
   color-scheme:light;
 }
+/* Automatico di sera = Nero pieno */
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
-    --bg:#11171D;--surface:#1A222A;--surface-2:#242E38;--ink:#E8EEF3;--ink-2:#97A6B4;--line:#2C3843;
+    --bg:#000000;--surface:#121212;--surface-2:#1C1C1C;--ink:#E8EEF3;--ink-2:#97A6B4;--line:#262626;
     --accent:#5DB3D6;--accent-ink:#0B2230;--accent-soft:#1D3341;
-    --exp:#F0806B;--exp-soft:#3A2420;--inc:#58C79A;--inc-soft:#1B3328;--scrim:rgba(0,0,0,.62);
+    --exp:#F0806B;--exp-soft:#3A2420;--inc:#58C79A;--inc-soft:#1B3328;--scrim:rgba(0,0,0,.72);
     color-scheme:dark;
   }
+}
+:root[data-theme="black"]{
+  --bg:#000000;--surface:#121212;--surface-2:#1C1C1C;--ink:#E8EEF3;--ink-2:#97A6B4;--line:#262626;
+  --accent:#5DB3D6;--accent-ink:#0B2230;--accent-soft:#1D3341;
+  --exp:#F0806B;--exp-soft:#3A2420;--inc:#58C79A;--inc-soft:#1B3328;--scrim:rgba(0,0,0,.72);
+  color-scheme:dark;
 }
 :root[data-theme="dark"]{
   --bg:#11171D;--surface:#1A222A;--surface-2:#242E38;--ink:#E8EEF3;--ink-2:#97A6B4;--line:#2C3843;
@@ -309,7 +316,7 @@ if('serviceWorker' in navigator){
 
 /* ---------- utilità ---------- */
 const KEY='spese.v1';
-const APP_VERSION='20/12/2026 15:31';
+const APP_VERSION='20/12/2026 15:36';
 const PALETTE=['#5B8DEF','#E8A33D','#E5604D','#3FB59A','#A66BD9','#E26CA5','#6BBF59','#4FB3D9','#D9825B','#8C9BAA','#C2B73C','#3C7A89','#B5546B','#7A6CD9'];
 const $=s=>document.querySelector(s);
 const pad=n=>String(n).padStart(2,'0');
@@ -1763,11 +1770,20 @@ function openImport(){
 }
 
 /* ---------- menu e tema ---------- */
-const THEMES=['auto','light','dark'],THEME_NAMES={auto:'Automatico',light:'Chiaro',dark:'Scuro'};
+const THEMES=['auto','light','dark','black'],THEME_NAMES={auto:'Automatico',light:'Chiaro',dark:'Scuro',black:'Nero pieno'};
+const darkMQ=window.matchMedia?window.matchMedia('(prefers-color-scheme:dark)'):null;
 function applyTheme(){
   const t=D.theme;
-  if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);
+  if(t==='light'||t==='dark'||t==='black')document.documentElement.setAttribute('data-theme',t);
   else document.documentElement.removeAttribute('data-theme');
+  // barra di sistema nera con Nero pieno (anche quando Automatico è di sera)
+  const black=t==='black'||(t!=='light'&&t!=='dark'&&darkMQ&&darkMQ.matches);
+  const m=document.querySelector('meta[name="theme-color"]');
+  if(m)m.setAttribute('content',black?'#000000':'#1B6B8F');
+}
+if(darkMQ){
+  const onMQ=()=>{if(D.theme!=='light'&&D.theme!=='dark'&&D.theme!=='black')applyTheme();};
+  if(darkMQ.addEventListener)darkMQ.addEventListener('change',onMQ);else if(darkMQ.addListener)darkMQ.addListener(onMQ);
 }
 function openMenu(){
   const last=D.lastBackup?dmy(D.lastBackup):'mai';
@@ -1797,7 +1813,7 @@ function openMenu(){
         else if(k==='json')exportFile('spese_backup_'+today+'.json',buildJson());
         else if(k==='share')shareBackup('spese_backup_'+today+'.json',buildJson());
         else if(k==='theme'){
-          D.theme=THEMES[(THEMES.indexOf(D.theme||'auto')+1)%3];save();applyTheme();
+          D.theme=THEMES[(THEMES.indexOf(D.theme||'auto')+1)%THEMES.length];save();applyTheme();
           b.querySelector('#themeName').textContent=THEME_NAMES[D.theme];
         }else if(k==='reset'){
           if(await ask('Cancellare tutti i conti, le categorie e i movimenti? Non si può annullare.','Cancella tutto',true)){

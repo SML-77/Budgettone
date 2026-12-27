@@ -1,5 +1,5 @@
-// Budgettone · VERSIONE 20/12/2026 15:46
-const CACHE='budgettone-20261220-1546';
+// Budgettone · VERSIONE 27/12/2026 18:02
+const CACHE='budgettone-20261227-1802';
 const CORE=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{
   // cache:'reload' = scarica sempre da GitHub, senza la copia del browser (GitHub Pages la tiene 10 minuti)

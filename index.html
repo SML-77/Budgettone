@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Budgettone · VERSIONE 20/12/2026 15:46 -->
+<!-- Budgettone · VERSIONE 27/12/2026 18:02 -->
 <html lang="it">
 <head>
 <meta charset="utf-8">
@@ -316,7 +316,7 @@ if('serviceWorker' in navigator){
 
 /* ---------- utilità ---------- */
 const KEY='spese.v1';
-const APP_VERSION='20/12/2026 15:46';
+const APP_VERSION='27/12/2026 18:02';
 const PALETTE=['#5B8DEF','#E8A33D','#E5604D','#3FB59A','#A66BD9','#E26CA5','#6BBF59','#4FB3D9','#D9825B','#8C9BAA','#C2B73C','#3C7A89','#B5546B','#7A6CD9'];
 const $=s=>document.querySelector(s);
 const pad=n=>String(n).padStart(2,'0');
@@ -1398,7 +1398,7 @@ async function shareBackup(name,content){
     if(e&&e.name==='AbortError')return;
   }
   toast('Condivisione non disponibile: salvo il file');
-  exportFile(name,content);
+  await exportFile(name,content);
 }
 const BK_DAYS=30;
 function backupOld(){
@@ -1424,7 +1424,7 @@ async function exportFile(name,content){
       const a=document.createElement('a');
       a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
       setTimeout(()=>URL.revokeObjectURL(url),4000);
-      D.lastBackup=iso(new Date());save();
+      if(name.endsWith('.json')){D.lastBackup=iso(new Date());save();render();}
       toast('File salvato tra i download');
       return;
     }catch(e){}
@@ -1434,7 +1434,7 @@ async function exportFile(name,content){
   if(dl){
     try{
       await dl.save({filename:name,data:content});
-      D.lastBackup=iso(new Date());save();
+      if(name.endsWith('.json')){D.lastBackup=iso(new Date());save();render();}
       toast('File pronto');
       return;
     }catch(e){
@@ -1785,8 +1785,24 @@ if(darkMQ){
   const onMQ=()=>{if(D.theme!=='light'&&D.theme!=='dark'&&D.theme!=='black')applyTheme();};
   if(darkMQ.addEventListener)darkMQ.addEventListener('change',onMQ);else if(darkMQ.addListener)darkMQ.addListener(onMQ);
 }
+function backupLabel(){return D.lastBackup?'ultimo: '+dmy(D.lastBackup):'mai fatto';}
+function openBackup(after){
+  openSheet('Backup',
+    '<p class="hint">Il backup contiene conti, categorie, movimenti e ricorrenze. Per ripristinarlo: Menu, Importa dati.</p>'+
+    '<div style="display:grid;gap:10px">'+
+    '<button type="button" class="btn primary" data-b="share">Condividi (Drive, WhatsApp, e-mail)</button>'+
+    '<button type="button" class="btn ghost" data-b="save">Salva sul telefono</button></div>'+
+    '<p class="hint">Meglio condividerlo: se perdi il telefono, perdi anche i file salvati lì.</p>',
+    (b,sc)=>{
+      b.onclick=async e=>{
+        const m=e.target.closest('[data-b]');if(!m)return;
+        const name='spese_backup_'+iso(new Date())+'.json',before=layer.children.length;
+        await (m.dataset.b==='share'?shareBackup:exportFile)(name,buildJson());
+        if(sc.isConnected&&layer.children.length===before&&D.lastBackup===iso(new Date()))closeSheet(sc);
+      };
+    },after);
+}
 function openMenu(){
-  const last=D.lastBackup?dmy(D.lastBackup):'mai';
   openSheet('Menu',
     '<div class="menu">'+
     '<button data-m="accounts">Conti<small>'+D.accounts.length+'</small></button>'+
@@ -1795,11 +1811,10 @@ function openMenu(){
     '<button data-m="tags">Tag<small>'+allTags().length+'</small></button>'+
     '<button data-m="import">Importa dati<small>Monefy o backup</small></button>'+
     '<button data-m="csv">Esporta CSV<small>per Excel e Fogli</small></button>'+
-    '<button data-m="json">Esporta backup JSON<small>per ripristinare</small></button>'+
-    '<button data-m="share">Condividi backup<small>Drive, WhatsApp, e-mail</small></button>'+
+    '<button data-m="backup">Backup<small id="bkLast">'+backupLabel()+'</small></button>'+
     '<button data-m="theme">Tema<small id="themeName">'+THEME_NAMES[D.theme||'auto']+'</small></button>'+
     '<button data-m="reset" class="danger">Cancella tutti i dati</button></div>'+
-    '<p class="hint">I dati restano su questo dispositivo, nel browser. Ultimo export: '+last+'.<br>Versione '+APP_VERSION+'.</p>',
+    '<p class="hint">I dati restano su questo dispositivo, nel browser.<br>Versione '+APP_VERSION+'.</p>',
     (b)=>{
       b.onclick=async e=>{
         const m=e.target.closest('[data-m]');if(!m)return;
@@ -1810,8 +1825,7 @@ function openMenu(){
         else if(k==='tags')openTags();
         else if(k==='import')openImport();
         else if(k==='csv')exportFile('spese_'+today+'.csv',buildCsv());
-        else if(k==='json')exportFile('spese_backup_'+today+'.json',buildJson());
-        else if(k==='share')shareBackup('spese_backup_'+today+'.json',buildJson());
+        else if(k==='backup')openBackup(()=>{b.querySelector('#bkLast').textContent=backupLabel();});
         else if(k==='theme'){
           D.theme=THEMES[(THEMES.indexOf(D.theme||'auto')+1)%THEMES.length];save();applyTheme();
           b.querySelector('#themeName').textContent=THEME_NAMES[D.theme];

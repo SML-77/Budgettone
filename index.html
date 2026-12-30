@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Budgettone · VERSIONE 27/12/2026 18:02 -->
+<!-- Budgettone · VERSIONE 30/12/2026 10:26 -->
 <html lang="it">
 <head>
 <meta charset="utf-8">
@@ -316,7 +316,7 @@ if('serviceWorker' in navigator){
 
 /* ---------- utilità ---------- */
 const KEY='spese.v1';
-const APP_VERSION='27/12/2026 18:02';
+const APP_VERSION='30/12/2026 10:26';
 const PALETTE=['#5B8DEF','#E8A33D','#E5604D','#3FB59A','#A66BD9','#E26CA5','#6BBF59','#4FB3D9','#D9825B','#8C9BAA','#C2B73C','#3C7A89','#B5546B','#7A6CD9'];
 const $=s=>document.querySelector(s);
 const pad=n=>String(n).padStart(2,'0');
@@ -1384,14 +1384,12 @@ async function shareBackup(name,content){
   if(!D.tx.length){toast('Non ci sono ancora movimenti da salvare.');return;}
   try{
     if(navigator.share&&window.File){
-      const types=['application/json','text/plain'];
-      for(const ty of types){
-        const f=new File([content],name,{type:ty});
-        if(navigator.canShare&&navigator.canShare({files:[f]})){
-          await navigator.share({files:[f],title:'Backup Budgettone'});
-          D.lastBackup=iso(new Date());save();render();
-          toast('Backup condiviso');return;
-        }
+      // Chrome blocca la condivisione dei .json (e canShare non lo segnala): stesso contenuto come .txt
+      const f=new File([content],name.replace(/\.json$/,'.txt'),{type:'text/plain'});
+      if(navigator.canShare&&navigator.canShare({files:[f]})){
+        await navigator.share({files:[f],title:'Backup Budgettone'});
+        D.lastBackup=iso(new Date());save();render();
+        toast('Backup condiviso');return;
       }
     }
   }catch(e){
